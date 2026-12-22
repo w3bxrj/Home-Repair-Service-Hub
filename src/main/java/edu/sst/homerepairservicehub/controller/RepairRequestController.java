@@ -42,7 +42,7 @@ public class RepairRequestController {
         return service.findAll();
     }
 
-    @GetMapping("{id}")
+    @GetMapping("/{id}")
     public RepairRequestResponse findById(@PathVariable Long id){
         return service.findById(id);
     }

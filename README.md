@@ -112,7 +112,7 @@ edu.sst.homerepairservicehub
 
 - `201 Created` — resource created
 - `200 OK` — read or update succeeded (empty searches/lists return `[]`)
-- `400 Bad Request` — invalid input (blank fields, blank tags, empty tag set, invalid email, missing/blank `tag` query param)
+- `400 Bad Request` — invalid input (blank fields, blank tags, empty tag set, invalid email format on `POST`/`PUT`/`PATCH`, length exceeding column limits, missing/blank `tag` query param)
 - `404 Not Found` — missing profile, missing listing, or unknown owner
 - `409 Conflict` — duplicate contact email (case-insensitive)
 
@@ -215,6 +215,7 @@ Request:
 
 - **Entity isolation**: JPA entities (`CustomerProfile`, `RepairRequest`) stay inside the persistence and service layers. Controllers only accept `*CreateRequest`, `*ReplaceRequest`, and `*PatchRequest` DTOs and return `*Response` DTOs (implemented as Java 17 `record`s).
 - **Generated IDs preserved**: Request DTOs omit `id`. Updates mutate the managed entity fetched by path `{id}`, preserving the generated ID.
+- **Input validation**: Request DTOs enforce `@NotBlank`, `@NotEmpty`, `@Email` (on create, replace, and patch), and `@Size` limits matching the JPA schema (`255` chars for names, emails, titles, tags, and profile descriptions; `500` chars for repair request descriptions).
 - **Unique contact email**: Checked case-insensitively with `CustomerProfileRepository.findByEmailIgnoreCase`. On `PUT`/`PATCH`, keeping the profile's own email is allowed; colliding with another profile returns `409 Conflict`.
 - **PUT vs. PATCH semantics**:
   - `PUT` (`replace`) requires the complete editable state and overwrites all editable fields.
@@ -228,30 +229,50 @@ Request:
 
 ## Verification Checklist & Results
 
-A ready-to-import Postman collection is included in [`postman_collection.json`](./postman_collection.json).
+A ready-to-import Postman collection is included in [`postman_collection.json`](./postman_collection.json) (3 folders, 30 requests).
 
-| Scenario | Request | Expected Status |
-| :--- | :--- | :--- |
-| Create customer profile (Sam Patel) | `POST /api/profiles` | `201 Created` |
-| List customer profiles | `GET /api/profiles` | `200 OK` |
-| Get profile by ID | `GET /api/profiles/1` | `200 OK` |
-| Duplicate email (case-insensitive) | `POST /api/profiles` (`SAM@example.test`) | `409 Conflict` |
-| Invalid profile input | `POST /api/profiles` (blank fields) | `400 Bad Request` |
-| Missing profile ID | `GET /api/profiles/999` | `404 Not Found` |
-| Mixed-case profile tag search | `GET /api/profiles/search?tag=NORTH-DISTRICT` | `200 OK` |
-| Profile tag search (no match) | `GET /api/profiles/search?tag=south-district` | `200 OK` (`[]`) |
-| Create repair request (Leaking kitchen tap) | `POST /api/listings` | `201 Created` |
-| Create listing with unknown owner | `POST /api/listings` (`ownerId: 999`) | `404 Not Found` |
-| List all listings | `GET /api/listings` | `200 OK` |
-| Get listing by ID | `GET /api/listings/1` | `200 OK` |
-| Full replace listing (`PUT`) | `PUT /api/listings/1` | `200 OK` |
-| Partial update listing (`PATCH` single field) | `PATCH /api/listings/1` (`title` only) | `200 OK` (other fields preserved) |
-| Partial update with explicit `null` | `PATCH /api/listings/1` (`description: null`) | `200 OK` (existing value preserved) |
-| Mixed-case listing tag search | `GET /api/listings/search?tag=PlUmBiNg` | `200 OK` |
-| Listing tag search (no match) | `GET /api/listings/search?tag=electrical` | `200 OK` (`[]`) |
-| Listings by existing owner | `GET /api/listings/by-owner/1` | `200 OK` |
-| Listings by unknown owner | `GET /api/listings/by-owner/999` | `404 Not Found` |
-| Persistence across restart | Restart app → `GET /api/profiles` & `GET /api/listings` | `200 OK` (data intact) |
+All scenarios below were verified live against the packaged Spring Boot JAR and PostgreSQL 19.0 (including a full stop-and-restart persistence check) on a clean temporary database, and `.\mvnw.cmd test` passes.
+
+| Scenario | Request | Expected | Observed | Result |
+| :--- | :--- | :--- | :--- | :--- |
+| List profiles (empty) | `GET /api/profiles` | `200 OK` (`[]`) | `200 OK` (`[]`) | Pass |
+| List listings (empty) | `GET /api/listings` | `200 OK` (`[]`) | `200 OK` (`[]`) | Pass |
+| Create customer profile (Sam Patel) | `POST /api/profiles` | `201 Created` | `201 Created` (`id: 1`) | Pass |
+| Duplicate email (case-insensitive, `POST`) | `POST /api/profiles` (`SAM@example.test`) | `409 Conflict` | `409 Conflict` | Pass |
+| Invalid email only (`POST`) | `POST /api/profiles` (`email: "not-an-email"`) | `400 Bad Request` | `400 Bad Request` | Pass |
+| Invalid profile input (blank fields) | `POST /api/profiles` (blank fields, `tags: []`) | `400 Bad Request` | `400 Bad Request` | Pass |
+| Create second profile (Priya Nair) | `POST /api/profiles` | `201 Created` | `201 Created` (`id: 2`) | Pass |
+| Get profile by ID | `GET /api/profiles/1` | `200 OK` | `200 OK` | Pass |
+| Missing profile ID | `GET /api/profiles/999` | `404 Not Found` | `404 Not Found` | Pass |
+| Invalid email only (`PUT`) | `PUT /api/profiles/1` (`email: "not-an-email"`) | `400 Bad Request` | `400 Bad Request` | Pass |
+| Duplicate email (`PUT`, other profile) | `PUT /api/profiles/1` (`PRIYA@example.test`) | `409 Conflict` | `409 Conflict` | Pass |
+| Full replace profile (`PUT`, own email kept) | `PUT /api/profiles/1` | `200 OK` | `200 OK` (`id: 1`, 2 tags) | Pass |
+| Partial update profile (`PATCH`, single field) | `PATCH /api/profiles/1` (`description` only) | `200 OK` | `200 OK` (other fields preserved) | Pass |
+| Partial update profile (explicit `null`) | `PATCH /api/profiles/1` (`description: null`) | `200 OK` | `200 OK` (existing value preserved) | Pass |
+| Partial update profile (blank name) | `PATCH /api/profiles/1` (`name: "   "`) | `400 Bad Request` | `400 Bad Request` | Pass |
+| Partial update profile (empty tags) | `PATCH /api/profiles/1` (`tags: []`) | `400 Bad Request` | `400 Bad Request` | Pass |
+| Duplicate email (`PATCH`, other profile) | `PATCH /api/profiles/1` (`priya@example.test`) | `409 Conflict` | `409 Conflict` | Pass |
+| Mixed-case profile tag search | `GET /api/profiles/search?tag=NORTH-DISTRICT` | `200 OK` | `200 OK` (1 match) | Pass |
+| Profile tag search (no match) | `GET /api/profiles/search?tag=south-district` | `200 OK` (`[]`) | `200 OK` (`[]`) | Pass |
+| Blank profile tag search | `GET /api/profiles/search?tag=` | `400 Bad Request` | `400 Bad Request` | Pass |
+| Create repair request (Leaking kitchen tap) | `POST /api/listings` | `201 Created` | `201 Created` (`id: 1`, `ownerId: 1`) | Pass |
+| Listing description > 500 chars | `POST /api/listings` (501-char description) | `400 Bad Request` | `400 Bad Request` | Pass |
+| Create listing with unknown owner | `POST /api/listings` (`ownerId: 999`) | `404 Not Found` | `404 Not Found` | Pass |
+| List all listings | `GET /api/listings` | `200 OK` | `200 OK` (1 item) | Pass |
+| Get listing by ID | `GET /api/listings/1` | `200 OK` | `200 OK` | Pass |
+| Missing listing ID | `GET /api/listings/999` | `404 Not Found` | `404 Not Found` | Pass |
+| Mixed-case listing tag search (`DISTINCT`) | `GET /api/listings/search?tag=PlUmBiNg` | `200 OK` | `200 OK` (1 distinct record for `plumbing` + `PLUMBING`) | Pass |
+| Listing tag search (no match) | `GET /api/listings/search?tag=electrical` | `200 OK` (`[]`) | `200 OK` (`[]`) | Pass |
+| Blank listing tag search | `GET /api/listings/search?tag=` | `400 Bad Request` | `400 Bad Request` | Pass |
+| Listings by existing owner (Sam) | `GET /api/listings/by-owner/1` | `200 OK` | `200 OK` (1 item) | Pass |
+| Listings by existing owner with 0 listings | `GET /api/listings/by-owner/2` | `200 OK` (`[]`) | `200 OK` (`[]`) | Pass |
+| Listings by unknown owner | `GET /api/listings/by-owner/999` | `404 Not Found` | `404 Not Found` | Pass |
+| Full replace listing (`PUT`) | `PUT /api/listings/1` | `200 OK` | `200 OK` (`id: 1`, 2 tags) | Pass |
+| Partial update listing (`PATCH`, title only) | `PATCH /api/listings/1` (`title` only) | `200 OK` | `200 OK` (other fields preserved) | Pass |
+| Partial update listing (explicit `null`) | `PATCH /api/listings/1` (`description: null`) | `200 OK` | `200 OK` (existing value preserved) | Pass |
+| Partial update listing (blank title) | `PATCH /api/listings/1` (`title: "   "`) | `400 Bad Request` | `400 Bad Request` | Pass |
+| Partial update listing (empty tags) | `PATCH /api/listings/1` (`tags: []`) | `400 Bad Request` | `400 Bad Request` | Pass |
+| Persistence across restart | Stop JAR → start JAR → `GET /api/profiles` & `GET /api/listings` | `200 OK` (data intact) | `200 OK` (both profiles & updated listing intact) | Pass |
 
 ---
 

@@ -45,7 +45,7 @@ public class CustomerProfileController {
     }
 
     @GetMapping("/{id}")
-    public CustomerProfileResponse findById(@PathVariable long id){
+    public CustomerProfileResponse findById(@PathVariable Long id){
         return service.findById(id);
     }
 
