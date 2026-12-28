@@ -1,7 +1,7 @@
 {
   "info": {
-    "name": "Home Repair Service Hub - Lab 02",
-    "description": "Postman collection for Lab 02 CustomerProfile (/api/profiles) and RepairRequest (/api/listings) APIs, including sample walkthrough and error cases.",
+    "name": "Home Repair Service Hub - Lab 03",
+    "description": "Postman collection for Lab 03: validated DTOs, paginated collections, custom exceptions, and centralized ErrorResponse handling for CustomerProfile (/api/profiles) and RepairRequest (/api/listings).",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
@@ -30,10 +30,7 @@
           "request": {
             "method": "POST",
             "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
+              { "key": "Content-Type", "value": "application/json" }
             ],
             "body": {
               "mode": "raw",
@@ -47,13 +44,50 @@
           }
         },
         {
-          "name": "List All Profiles - 200",
+          "name": "Create Profile With Empty Tags [] - 201",
           "request": {
-            "method": "GET",
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Priya Nair\",\n  \"email\": \"priya@example.test\",\n  \"description\": \"Customer in East District\",\n  \"tags\": []\n}"
+            },
             "url": {
               "raw": "{{baseUrl}}/api/profiles",
               "host": ["{{baseUrl}}"],
               "path": ["api", "profiles"]
+            }
+          }
+        },
+        {
+          "name": "List Profiles (Paginated) - 200",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/profiles?page=0&size=10",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "profiles"],
+              "query": [
+                { "key": "page", "value": "0" },
+                { "key": "size", "value": "10" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "List Profiles (Out-of-Range Page) - 200 []",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/profiles?page=50&size=10",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "profiles"],
+              "query": [
+                { "key": "page", "value": "50" },
+                { "key": "size", "value": "10" }
+              ]
             }
           }
         },
@@ -73,10 +107,7 @@
           "request": {
             "method": "PUT",
             "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
+              { "key": "Content-Type", "value": "application/json" }
             ],
             "body": {
               "mode": "raw",
@@ -90,14 +121,29 @@
           }
         },
         {
-          "name": "Patch Profile (description only) - 200",
+          "name": "Patch Profile (Empty Object No-Op) - 200",
           "request": {
             "method": "PATCH",
             "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/profiles/{{profileId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "profiles", "{{profileId}}"]
+            }
+          }
+        },
+        {
+          "name": "Patch Profile (Description Only) - 200",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
             ],
             "body": {
               "mode": "raw",
@@ -111,18 +157,15 @@
           }
         },
         {
-          "name": "Patch Profile (explicit null preserves value) - 200",
+          "name": "Patch Profile (Clear Tags With []) - 200",
           "request": {
             "method": "PATCH",
             "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
+              { "key": "Content-Type", "value": "application/json" }
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"name\": \"Sam Patel Updated\",\n  \"description\": null\n}"
+              "raw": "{\n  \"tags\": []\n}"
             },
             "url": {
               "raw": "{{baseUrl}}/api/profiles/{{profileId}}",
@@ -132,35 +175,33 @@
           }
         },
         {
-          "name": "Search Profiles By Tag (mixed case) - 200",
+          "name": "Search Profiles By Tag (Mixed Case, Paginated) - 200",
           "request": {
             "method": "GET",
             "url": {
-              "raw": "{{baseUrl}}/api/profiles/search?tag=NORTH-DISTRICT",
+              "raw": "{{baseUrl}}/api/profiles/search?tag=NORTH-DISTRICT&page=0&size=10",
               "host": ["{{baseUrl}}"],
               "path": ["api", "profiles", "search"],
               "query": [
-                {
-                  "key": "tag",
-                  "value": "NORTH-DISTRICT"
-                }
+                { "key": "tag", "value": "NORTH-DISTRICT" },
+                { "key": "page", "value": "0" },
+                { "key": "size", "value": "10" }
               ]
             }
           }
         },
         {
-          "name": "Search Profiles By Tag (no match) - 200 []",
+          "name": "Search Profiles By Tag (No Match) - 200",
           "request": {
             "method": "GET",
             "url": {
-              "raw": "{{baseUrl}}/api/profiles/search?tag=south-district",
+              "raw": "{{baseUrl}}/api/profiles/search?tag=south-district&page=0&size=10",
               "host": ["{{baseUrl}}"],
               "path": ["api", "profiles", "search"],
               "query": [
-                {
-                  "key": "tag",
-                  "value": "south-district"
-                }
+                { "key": "tag", "value": "south-district" },
+                { "key": "page", "value": "0" },
+                { "key": "size", "value": "10" }
               ]
             }
           }
@@ -175,10 +216,7 @@
           "request": {
             "method": "POST",
             "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
+              { "key": "Content-Type", "value": "application/json" }
             ],
             "body": {
               "mode": "raw",
@@ -192,13 +230,17 @@
           }
         },
         {
-          "name": "List All Listings - 200",
+          "name": "List Listings (Paginated) - 200",
           "request": {
             "method": "GET",
             "url": {
-              "raw": "{{baseUrl}}/api/listings",
+              "raw": "{{baseUrl}}/api/listings?page=0&size=10",
               "host": ["{{baseUrl}}"],
-              "path": ["api", "listings"]
+              "path": ["api", "listings"],
+              "query": [
+                { "key": "page", "value": "0" },
+                { "key": "size", "value": "10" }
+              ]
             }
           }
         },
@@ -218,10 +260,7 @@
           "request": {
             "method": "PUT",
             "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
+              { "key": "Content-Type", "value": "application/json" }
             ],
             "body": {
               "mode": "raw",
@@ -235,14 +274,29 @@
           }
         },
         {
-          "name": "Patch Listing (title only) - 200",
+          "name": "Patch Listing (Empty Object No-Op) - 200",
           "request": {
             "method": "PATCH",
             "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/listings/{{listingId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "listings", "{{listingId}}"]
+            }
+          }
+        },
+        {
+          "name": "Patch Listing (Title Only) - 200",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
             ],
             "body": {
               "mode": "raw",
@@ -256,18 +310,15 @@
           }
         },
         {
-          "name": "Patch Listing (explicit null preserves value) - 200",
+          "name": "Patch Listing (Clear Tags With []) - 200",
           "request": {
             "method": "PATCH",
             "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
+              { "key": "Content-Type", "value": "application/json" }
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"title\": \"Leaking kitchen tap - updated\",\n  \"description\": null\n}"
+              "raw": "{\n  \"tags\": []\n}"
             },
             "url": {
               "raw": "{{baseUrl}}/api/listings/{{listingId}}",
@@ -277,64 +328,78 @@
           }
         },
         {
-          "name": "Search Listings By Tag (mixed case) - 200",
+          "name": "Search Listings By Tag (Mixed Case, Paginated) - 200",
           "request": {
             "method": "GET",
             "url": {
-              "raw": "{{baseUrl}}/api/listings/search?tag=PlUmBiNg",
+              "raw": "{{baseUrl}}/api/listings/search?tag=PlUmBiNg&page=0&size=10",
               "host": ["{{baseUrl}}"],
               "path": ["api", "listings", "search"],
               "query": [
-                {
-                  "key": "tag",
-                  "value": "PlUmBiNg"
-                }
+                { "key": "tag", "value": "PlUmBiNg" },
+                { "key": "page", "value": "0" },
+                { "key": "size", "value": "10" }
               ]
             }
           }
         },
         {
-          "name": "Search Listings By Tag (no match) - 200 []",
+          "name": "Search Listings By Tag (No Match) - 200",
           "request": {
             "method": "GET",
             "url": {
-              "raw": "{{baseUrl}}/api/listings/search?tag=electrical",
+              "raw": "{{baseUrl}}/api/listings/search?tag=electrical&page=0&size=10",
               "host": ["{{baseUrl}}"],
               "path": ["api", "listings", "search"],
               "query": [
-                {
-                  "key": "tag",
-                  "value": "electrical"
-                }
+                { "key": "tag", "value": "electrical" },
+                { "key": "page", "value": "0" },
+                { "key": "size", "value": "10" }
               ]
             }
           }
         },
         {
-          "name": "Get Listings By Owner - 200",
+          "name": "Get Listings By Owner (Paginated) - 200",
           "request": {
             "method": "GET",
             "url": {
-              "raw": "{{baseUrl}}/api/listings/by-owner/{{profileId}}",
+              "raw": "{{baseUrl}}/api/listings/by-owner/{{profileId}}?page=0&size=10",
               "host": ["{{baseUrl}}"],
-              "path": ["api", "listings", "by-owner", "{{profileId}}"]
+              "path": ["api", "listings", "by-owner", "{{profileId}}"],
+              "query": [
+                { "key": "page", "value": "0" },
+                { "key": "size", "value": "10" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get Listings By Owner (Out-of-Range Page=200) - 200",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/listings/by-owner/{{profileId}}?page=200&size=10",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "listings", "by-owner", "{{profileId}}"],
+              "query": [
+                { "key": "page", "value": "200" },
+                { "key": "size", "value": "10" }
+              ]
             }
           }
         }
       ]
     },
     {
-      "name": "Error Cases",
+      "name": "Error Cases (ErrorResponse JSON)",
       "item": [
         {
-          "name": "Duplicate Email (case-insensitive) - 409",
+          "name": "Duplicate Email (POST, Case-Insensitive) - 409",
           "request": {
             "method": "POST",
             "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
+              { "key": "Content-Type", "value": "application/json" }
             ],
             "body": {
               "mode": "raw",
@@ -348,18 +413,254 @@
           }
         },
         {
-          "name": "Invalid Profile Input - 400",
+          "name": "Invalid Profile (Trimmed Name Len 1 & Desc Len 4) - 400",
           "request": {
             "method": "POST",
             "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
+              { "key": "Content-Type", "value": "application/json" }
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"name\": \"\",\n  \"email\": \"not-an-email\",\n  \"description\": \"\",\n  \"tags\": []\n}"
+              "raw": "{\n  \"name\": \" a \",\n  \"email\": \"bad-email\",\n  \"description\": \"1234 \",\n  \"tags\": null\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/profiles",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "profiles"]
+            }
+          }
+        },
+        {
+          "name": "Invalid Email Only (POST Profile) - 400",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Bad Email User\",\n  \"email\": \"not-an-email\",\n  \"description\": \"Valid fields except email\",\n  \"tags\": [\"north-district\"]\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/profiles",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "profiles"]
+            }
+          }
+        },
+        {
+          "name": "Invalid Email Only (PUT Profile) - 400",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Sam Patel\",\n  \"email\": \"not-an-email\",\n  \"description\": \"Valid fields except email\",\n  \"tags\": [\"north-district\"]\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/profiles/{{profileId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "profiles", "{{profileId}}"]
+            }
+          }
+        },
+        {
+          "name": "Too Many Tags (11 Tags) - 400",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Sam Patel\",\n  \"email\": \"eleven@example.test\",\n  \"description\": \"Too many tags test\",\n  \"tags\": [\"t1\", \"t2\", \"t3\", \"t4\", \"t5\", \"t6\", \"t7\", \"t8\", \"t9\", \"t10\", \"t11\"]\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/profiles",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "profiles"]
+            }
+          }
+        },
+        {
+          "name": "Patch Profile (Explicit Null Name) - 400",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": null\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/profiles/{{profileId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "profiles", "{{profileId}}"]
+            }
+          }
+        },
+        {
+          "name": "Patch Profile (Explicit Null Tags) - 400",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"tags\": null\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/profiles/{{profileId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "profiles", "{{profileId}}"]
+            }
+          }
+        },
+        {
+          "name": "Patch Profile (Blank Name) - 400",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"   \"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/profiles/{{profileId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "profiles", "{{profileId}}"]
+            }
+          }
+        },
+        {
+          "name": "Create Listing (Non-Positive OwnerId 0) - 400",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Broken pipe\",\n  \"description\": \"Owner id zero check\",\n  \"tags\": [\"plumbing\"],\n  \"ownerId\": 0\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/listings",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "listings"]
+            }
+          }
+        },
+        {
+          "name": "Patch Listing (Explicit Null OwnerId) - 400",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"ownerId\": null\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/listings/{{listingId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "listings", "{{listingId}}"]
+            }
+          }
+        },
+        {
+          "name": "Invalid Profile ID (0) - 400",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/profiles/0",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "profiles", "0"]
+            }
+          }
+        },
+        {
+          "name": "Invalid Profile ID (abc) - 400",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/profiles/abc",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "profiles", "abc"]
+            }
+          }
+        },
+        {
+          "name": "Invalid Paging (page=-1) - 400",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/profiles?page=-1&size=10",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "profiles"],
+              "query": [
+                { "key": "page", "value": "-1" },
+                { "key": "size", "value": "10" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Invalid Paging (size=101) - 400",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/profiles?page=0&size=101",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "profiles"],
+              "query": [
+                { "key": "page", "value": "0" },
+                { "key": "size", "value": "101" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Missing Search Tag Param - 400",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/profiles/search",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "profiles", "search"]
+            }
+          }
+        },
+        {
+          "name": "Blank Tag Search - 400",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/listings/search?tag=",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "listings", "search"],
+              "query": [
+                { "key": "tag", "value": "" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Malformed JSON Body - 400",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{bad json"
             },
             "url": {
               "raw": "{{baseUrl}}/api/profiles",
@@ -391,67 +692,41 @@
           }
         },
         {
-          "name": "Create Listing With Unknown Owner - 404",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"title\": \"Broken pipe\",\n  \"description\": \"Unknown owner test\",\n  \"tags\": [\"plumbing\"],\n  \"ownerId\": 999\n}"
-            },
-            "url": {
-              "raw": "{{baseUrl}}/api/listings",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "listings"]
-            }
-          }
-        },
-        {
           "name": "Listings By Unknown Owner - 404",
           "request": {
             "method": "GET",
             "url": {
-              "raw": "{{baseUrl}}/api/listings/by-owner/999",
+              "raw": "{{baseUrl}}/api/listings/by-owner/999?page=0&size=10",
               "host": ["{{baseUrl}}"],
-              "path": ["api", "listings", "by-owner", "999"]
-            }
-          }
-        },
-        {
-          "name": "Blank Tag Search - 400",
-          "request": {
-            "method": "GET",
-            "url": {
-              "raw": "{{baseUrl}}/api/listings/search?tag=",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "listings", "search"],
+              "path": ["api", "listings", "by-owner", "999"],
               "query": [
-                {
-                  "key": "tag",
-                  "value": ""
-                }
+                { "key": "page", "value": "0" },
+                { "key": "size", "value": "10" }
               ]
             }
           }
         },
         {
-          "name": "Invalid Email Only (POST Profile) - 400",
+          "name": "Unsupported HTTP Method (DELETE) - 405",
+          "request": {
+            "method": "DELETE",
+            "url": {
+              "raw": "{{baseUrl}}/api/profiles/1",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "profiles", "1"]
+            }
+          }
+        },
+        {
+          "name": "Unsupported Media Type (text/plain) - 415",
           "request": {
             "method": "POST",
             "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
+              { "key": "Content-Type", "value": "text/plain" }
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"name\": \"Bad Email User\",\n  \"email\": \"not-an-email\",\n  \"description\": \"Valid fields except email\",\n  \"tags\": [\"north-district\"]\n}"
+              "raw": "name=sam"
             },
             "url": {
               "raw": "{{baseUrl}}/api/profiles",
@@ -461,107 +736,13 @@
           }
         },
         {
-          "name": "Invalid Email Only (PUT Profile) - 400",
+          "name": "Unknown Route - 404",
           "request": {
-            "method": "PUT",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"name\": \"Sam Patel\",\n  \"email\": \"not-an-email\",\n  \"description\": \"Valid fields except email\",\n  \"tags\": [\"north-district\"]\n}"
-            },
+            "method": "GET",
             "url": {
-              "raw": "{{baseUrl}}/api/profiles/{{profileId}}",
+              "raw": "{{baseUrl}}/api/unknown-route",
               "host": ["{{baseUrl}}"],
-              "path": ["api", "profiles", "{{profileId}}"]
-            }
-          }
-        },
-        {
-          "name": "Patch Profile (blank name) - 400",
-          "request": {
-            "method": "PATCH",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"name\": \"   \"\n}"
-            },
-            "url": {
-              "raw": "{{baseUrl}}/api/profiles/{{profileId}}",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "profiles", "{{profileId}}"]
-            }
-          }
-        },
-        {
-          "name": "Patch Profile (empty tags) - 400",
-          "request": {
-            "method": "PATCH",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"tags\": []\n}"
-            },
-            "url": {
-              "raw": "{{baseUrl}}/api/profiles/{{profileId}}",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "profiles", "{{profileId}}"]
-            }
-          }
-        },
-        {
-          "name": "Patch Listing (blank title) - 400",
-          "request": {
-            "method": "PATCH",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"title\": \"   \"\n}"
-            },
-            "url": {
-              "raw": "{{baseUrl}}/api/listings/{{listingId}}",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "listings", "{{listingId}}"]
-            }
-          }
-        },
-        {
-          "name": "Patch Listing (empty tags) - 400",
-          "request": {
-            "method": "PATCH",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"tags\": []\n}"
-            },
-            "url": {
-              "raw": "{{baseUrl}}/api/listings/{{listingId}}",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "listings", "{{listingId}}"]
+              "path": ["api", "unknown-route"]
             }
           }
         }
