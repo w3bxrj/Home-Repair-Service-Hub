@@ -61,7 +61,7 @@ public class CustomerProfilePatchRequest {
 
     public void setDescription(String description) {
         this.descriptionProvided = true;
-        this.description = description;
+        this.description = description != null ? description.trim() : null;
     }
 
     @JsonIgnore

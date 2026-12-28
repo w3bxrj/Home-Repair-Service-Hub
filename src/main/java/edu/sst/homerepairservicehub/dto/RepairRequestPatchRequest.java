@@ -12,7 +12,7 @@ import jakarta.validation.constraints.Size;
 public class RepairRequestPatchRequest {
     @Size(min = 2, max = 100, message = "Title must be between 2 and 100 characters")
     private String title;
-    private boolean isTitleProvided;
+    private boolean titleProvided;
 
     @Size(min = 5, max = 1000, message = "Description must be between 5 and 1000 characters")
     private String description;
@@ -30,11 +30,11 @@ public class RepairRequestPatchRequest {
         return title;
     }
     public void setTitle(String title){
-        this.isTitleProvided = true;
+        this.titleProvided = true;
         this.title = title != null ? title.trim() : null;
     }
     @JsonIgnore public boolean isTitleProvided(){
-        return isTitleProvided;
+        return titleProvided;
     }
 
     public String getDescription(){
