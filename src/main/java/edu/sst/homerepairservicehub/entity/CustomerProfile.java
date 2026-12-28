@@ -28,7 +28,9 @@ public class CustomerProfile {
     @Column(nullable = false, unique = true)
     private String email;
 
-    @Column(nullable = false)
+    @Column(nullable = false,
+            length = 1000
+    )
     private String description;
 
     @ElementCollection
