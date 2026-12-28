@@ -39,7 +39,7 @@ public class CustomerProfileService {
         String email = request.email().trim();
 
         if (repository.findByEmailIgnoreCase(email).isPresent()) {
-            throw new DuplicateCustomerProfileEmailException("Email already exists" + email);
+            throw new DuplicateCustomerProfileEmailException("Email already exists: " + email);
         }
 
         CustomerProfile profile = new CustomerProfile();
@@ -50,14 +50,14 @@ public class CustomerProfileService {
 
         profile.setDescription(request.description().trim());
 
-        profile.setTags(normalizeTags(request.tags()));
+        profile.setTags(request.tags());
 
         return toResponse(saveWithEmailCheck(profile));
     }
 
     @Transactional(readOnly = true)
-    public CustomerProfileResponse findAll(int page, int size) {
-        return toResponse(repository.findAll(buildPageable(page, size)));
+    public CustomerProfilePageResponse findAll(int page, int size) {
+        return toPageResponse(repository.findAll(buildPageable(page, size)));
     }
 
     @Transactional(readOnly = true)
@@ -71,7 +71,7 @@ public class CustomerProfileService {
 
         String email = request.email().trim();
 
-        checkAvailableForUpdate(id, email);
+        checkEmailAvailableForUpdate(id, email);
 
         profile.setName(request.name().trim());
 
@@ -112,8 +112,8 @@ public class CustomerProfileService {
         }
 
         if (request.isTagsProvided()) {
-            if (request.getTags() == null || request.getTags().isEmpty())
-                throw new InvalidRequestException("Tags cannot be null or empty");
+            if (request.getTags() == null)
+                throw new InvalidRequestException("Tags cannot be null");
 
             profile.setTags((request.getTags()));
 
@@ -136,7 +136,7 @@ public class CustomerProfileService {
         repository.findByEmailIgnoreCase(email)
                 .filter(existing -> !existing.getId().equals(id))
                 .ifPresent(existing -> {
-                    throw new DuplicateCustomerProfileEmailException("Email already exists" + email);
+                    throw new DuplicateCustomerProfileEmailException("Email already exists: " + email);
                 });
     }
 

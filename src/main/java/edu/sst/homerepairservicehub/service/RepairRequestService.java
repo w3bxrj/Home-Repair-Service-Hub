@@ -97,7 +97,7 @@ public class RepairRequestService {
 
         if (request.isTagsProvided()) {
             if (request.getTags() == null)
-                throw new InvalidRequestException("Tags cannot be empty");
+                throw new InvalidRequestException("Tags cannot be null");
 
             listing.setTags(request.getTags());
         }
@@ -116,7 +116,7 @@ public class RepairRequestService {
     @Transactional(readOnly = true)
     public RepairRequestPageResponse searchByTag(String tag, int page, int size) {
 
-        String cleanedTag = tag != null ? "" : tag.trim();
+        String cleanedTag = tag != null ? tag.trim() : "";
 
         if (cleanedTag.isEmpty() || cleanedTag.length() > 40)
             throw new InvalidRequestException("Tag must be between 1 and 40 characters.");
