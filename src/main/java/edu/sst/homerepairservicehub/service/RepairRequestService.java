@@ -4,16 +4,24 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
 import edu.sst.homerepairservicehub.dto.RepairRequestCreateRequest;
+import edu.sst.homerepairservicehub.dto.RepairRequestPageResponse;
 import edu.sst.homerepairservicehub.dto.RepairRequestPatchRequest;
 import edu.sst.homerepairservicehub.dto.RepairRequestReplaceRequest;
 import edu.sst.homerepairservicehub.dto.RepairRequestResponse;
 import edu.sst.homerepairservicehub.entity.CustomerProfile;
 import edu.sst.homerepairservicehub.entity.RepairRequest;
+import edu.sst.homerepairservicehub.exception.CustomerProfileNotFoundException;
+import edu.sst.homerepairservicehub.exception.InvalidRequestException;
+import edu.sst.homerepairservicehub.exception.RepairRequestNotFoundException;
 import edu.sst.homerepairservicehub.repository.CustomerProfileRepository;
 import edu.sst.homerepairservicehub.repository.RepairRequestRepository;
 import org.springframework.transaction.annotation.Transactional;
@@ -35,18 +43,17 @@ public class RepairRequestService {
 
         RepairRequest listing = new RepairRequest();
 
-        listing.setTitle(request.title().trim());
-        listing.setDescription(request.description().trim());
-        listing.setTags(normalizeTags(request.tags()));
+        listing.setTitle(request.title());
+        listing.setDescription(request.description());
+        listing.setTags(request.tags());
         listing.setOwner(owner);
 
         return toResponse(repairRequestRepository.save(listing));
     }
 
     @Transactional(readOnly = true)
-    public List<RepairRequestResponse> findAll() {
-        return repairRequestRepository.findAll().stream()
-                .map(this::toResponse).toList();
+    public RepairRequestPageResponse findAll(int page, int size) {
+        return toPageResponse(repairRequestRepository.findAll(buildPageable(page, size)));
     }
 
     @Transactional(readOnly = true)
@@ -60,9 +67,9 @@ public class RepairRequestService {
 
         CustomerProfile owner = getOwnerOrThrow(request.ownerId());
 
-        listing.setTitle(request.title().trim());
-        listing.setDescription(request.description().trim());
-        listing.setTags(normalizeTags(request.tags()));
+        listing.setTitle(request.title());
+        listing.setDescription(request.description());
+        listing.setTags(request.tags());
         listing.setOwner(owner);
 
         return toResponse(repairRequestRepository.save(listing));
@@ -72,80 +79,97 @@ public class RepairRequestService {
     public RepairRequestResponse patch(Long id, RepairRequestPatchRequest request) {
         RepairRequest listing = getOrThrow(id);
 
-        if (request.title() != null) {
-            if (request.title().isBlank()) {
-                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Title cannot be blank");
+        if (request.isTitleProvided()) {
+            if (request.getTitle() == null || request.getTitle().isBlank()) {
+                throw new InvalidRequestException("Title cannot be null or blank");
             }
 
-            listing.setTitle(request.title().trim());
+            listing.setTitle(request.getTitle());
         }
 
-        if (request.description() != null) {
-            if (request.description().isBlank()) {
-                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Description cannot be blank");
+        if (request.isDescriptionProvided()) {
+            if (request.getDescription() == null || request.getDescription().isBlank()) {
+                throw new InvalidRequestException("Description cannot be null or blank");
             }
 
-            listing.setDescription(request.description().trim());
+            listing.setDescription(request.getDescription());
         }
 
-        if (request.tags() != null) {
-            if (request.tags().isEmpty())
-                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Tags cannot be empty");
+        if (request.isTagsProvided()) {
+            if (request.getTags() == null)
+                throw new InvalidRequestException("Tags cannot be empty");
 
-            listing.setTags(normalizeTags(request.tags()));
+            listing.setTags(request.getTags());
         }
 
-        if (request.ownerId() != null) {
-            listing.setOwner(getOwnerOrThrow(request.ownerId()));
+        if (request.isOwnerIdProvided()) {
+
+            if(request.getOwnerId() == null)
+                throw new InvalidRequestException("Owner Id cannot be null");
+
+            listing.setOwner(getOwnerOrThrow(request.getOwnerId()));
         }
 
         return toResponse(repairRequestRepository.save(listing));
     }
 
     @Transactional(readOnly = true)
-    public List<RepairRequestResponse> searchByTag(String tag) {
-        if (tag == null || tag.isBlank())
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Tag query parameter is required");
+    public RepairRequestPageResponse searchByTag(String tag, int page, int size) {
 
-        return repairRequestRepository.findDistinctByTag(tag.trim()).stream()
-                .map(this::toResponse).toList();
+        String cleanedTag = tag != null ? "" : tag.trim();
+
+        if (cleanedTag.isEmpty() || cleanedTag.length() > 40)
+            throw new InvalidRequestException("Tag must be between 1 and 40 characters.");
+
+        return toPageResponse(repairRequestRepository.findDistinctByTag(cleanedTag, buildPageable(page, size)));
     }
 
     @Transactional(readOnly = true)
-    public List<RepairRequestResponse> findByOwnerId(Long ownerId) {
+    public RepairRequestPageResponse findByOwnerId(Long ownerId, int page, int size) {
         getOwnerOrThrow(ownerId);
 
-        return repairRequestRepository.findByOwner_Id(ownerId).stream()
-                .map(this::toResponse).toList();
+        return toPageResponse(repairRequestRepository.findByOwner_Id(ownerId, buildPageable(page, size)));
+    }
+
+    private Pageable buildPageable(int page, int size) {
+       if(page < 0 || size < 1 || size > 100)
+        throw new InvalidRequestException("Page and size parameters are invalid");
+    
+        return PageRequest.of(page,size, Sort.Direction.ASC, "id");
     }
 
     private RepairRequest getOrThrow(Long id) {
         return repairRequestRepository.findById(id).orElseThrow(
-                () -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Repair request not found: " + id));
+                () -> new RepairRequestNotFoundException("Repair request not found: " + id));
     }
 
     private CustomerProfile getOwnerOrThrow(Long ownerId) {
         return customerProfileRepository.findById(ownerId)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Owner not found: " + ownerId));
+                .orElseThrow(() -> new CustomerProfileNotFoundException("Owner not found: " + ownerId));
     }
 
-    private Set<String> normalizeTags(Set<String> tags) {
-        Set<String> cleaned = new LinkedHashSet<>();
+    private RepairRequestPageResponse toPageResponse(Page<RepairRequest> pageResult) {
+        boolean noMatches = pageResult.getTotalElements() == 0;
 
-        for (String t : tags) {
-            cleaned.add(t.trim());
-        }
-
-        return cleaned;
+        return new RepairRequestPageResponse(
+            pageResult.getContent().stream().map(this::toResponse).toList(),
+            pageResult.getNumber(),
+            pageResult.getSize(),
+            pageResult.getTotalElements(),
+            pageResult.getTotalPages(),
+            noMatches || pageResult.isFirst(),
+            noMatches || pageResult.isLast()
+        );
     }
 
     private RepairRequestResponse toResponse(RepairRequest listing) {
         return new RepairRequestResponse(
-                listing.getId(),
-                listing.getTitle(),
-                listing.getDescription(),
-                new LinkedHashSet<>(listing.getTags()),
-                listing.getOwner().getId());
+            listing.getId(),
+            listing.getTitle(),
+            listing.getDescription(),
+            new LinkedHashSet<>(listing.getTags()),
+            listing.getOwner().getId()
+        );
     }
 
 }
