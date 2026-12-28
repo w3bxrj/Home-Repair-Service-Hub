@@ -6,11 +6,16 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 import edu.sst.homerepairservicehub.dto.CustomerProfileCreateRequest;
+import edu.sst.homerepairservicehub.dto.CustomerProfilePageResponse;
 import edu.sst.homerepairservicehub.dto.CustomerProfilePatchRequest;
 import edu.sst.homerepairservicehub.dto.CustomerProfileReplaceRequest;
 import edu.sst.homerepairservicehub.dto.CustomerProfileResponse;
 import edu.sst.homerepairservicehub.service.CustomerProfileService;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Positive;
 
 import java.util.List;
 
@@ -40,18 +45,26 @@ public class CustomerProfileController {
     }
 
     @GetMapping
-    public List<CustomerProfileResponse> findAll(){
-        return service.findAll();
+    public CustomerProfilePageResponse findAll(
+        @RequestParam(defaultValue = "0") 
+        @Min(value = 0, message = "Page must be >= 0") 
+        int page,
+        @RequestParam(defaultValue = "10") 
+        @Min(value = 1, message = "Size must be >= 1")
+        @Max(value = 100, message = "Size must be <= 100")
+        int size
+    ){
+        return service.findAll(page,size);
     }
 
     @GetMapping("/{id}")
-    public CustomerProfileResponse findById(@PathVariable Long id){
+    public CustomerProfileResponse findById(@PathVariable @Positive(message = "Id must be positive") Long id){
         return service.findById(id);
     }
 
     @PutMapping("/{id}")
     public CustomerProfileResponse replace(
-        @PathVariable Long id,
+        @PathVariable @Positive(message = "Id must be positive") Long id,
         @Valid @RequestBody CustomerProfileReplaceRequest request
     ){
         return service.replace(id, request);
@@ -59,14 +72,25 @@ public class CustomerProfileController {
     
     @PatchMapping("/{id}")
     public CustomerProfileResponse patch(
-        @PathVariable Long id,
+        @PathVariable @Positive(message = "Id must be positive") Long id,
         @Valid @RequestBody CustomerProfilePatchRequest request
     ){
         return service.patch(id, request);
     }
 
     @GetMapping("/search")
-    public List<CustomerProfileResponse> searchByTag(@RequestParam String tag){
-        return service.searchByTag(tag);
+    public CustomerProfilePageResponse searchByTag(@RequestParam 
+        @NotBlank(message = "Tag cannot be empty") String tag,
+
+        @RequestParam(defaultValue = "0")
+        @Min(value = 0, message = "Page must be >= 0") 
+        int page,
+        
+        @RequestParam(defaultValue = "10")
+        @Min(value = 1, message = "Size must be >= 1")
+        @Max(value = 100, message = "Size must be <=100")
+        int size
+        ){
+        return service.searchByTag(tag, page, size);
     }
 }

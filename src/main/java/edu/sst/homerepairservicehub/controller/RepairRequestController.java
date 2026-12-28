@@ -15,11 +15,16 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 import edu.sst.homerepairservicehub.dto.RepairRequestCreateRequest;
+import edu.sst.homerepairservicehub.dto.RepairRequestPageResponse;
 import edu.sst.homerepairservicehub.dto.RepairRequestPatchRequest;
 import edu.sst.homerepairservicehub.dto.RepairRequestReplaceRequest;
 import edu.sst.homerepairservicehub.dto.RepairRequestResponse;
 import edu.sst.homerepairservicehub.service.RepairRequestService;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Positive;
 
 @RestController
 @RequestMapping("/api/listings")
@@ -38,18 +43,28 @@ public class RepairRequestController {
     }
 
     @GetMapping
-    public List<RepairRequestResponse> findAll(){
-        return service.findAll();
+    public RepairRequestPageResponse findAll(
+        @RequestParam(defaultValue = "0")
+        @Min(value = 0, message = "Page must be >= 0") 
+        int page,
+
+        @RequestParam(defaultValue = "10")
+        @Min(value = 1, message = "Size must be >= 1")
+        @Max(value = 100, message = "Size must be <=100")
+        int size
+    ){
+        return service.findAll(page, size);
     }
 
     @GetMapping("/{id}")
-    public RepairRequestResponse findById(@PathVariable Long id){
+    public RepairRequestResponse findById(@PathVariable 
+    @Positive(message = "ID must be positive") Long id){
         return service.findById(id);
     }
 
     @PutMapping("/{id}")
     public RepairRequestResponse replace(
-        @PathVariable Long id,
+        @PathVariable @Positive(message = "ID must be positive") Long id,
         @Valid @RequestBody RepairRequestReplaceRequest request
     ){
         return service.replace(id, request);
@@ -57,22 +72,39 @@ public class RepairRequestController {
 
     @PatchMapping("/{id}")
     public RepairRequestResponse patch(
-        @PathVariable Long id,
+        @PathVariable @Positive(message = "ID must be positive") Long id,
         @Valid @RequestBody RepairRequestPatchRequest request
     ){
         return service.patch(id, request);
     }
 
     @GetMapping("/search")
-    public List<RepairRequestResponse> searchByTag(@RequestParam String tag){
-        return service.searchByTag(tag);
+    public RepairRequestPageResponse searchByTag(@RequestParam 
+        @NotBlank(message = "Tag cannot be empty")
+        String tag,
+    
+        @RequestParam(defaultValue = "0")@Min(value = 0, message = "Page must be >= 0") int page,  
+
+        @RequestParam(defaultValue = "10")@Min(value = 1, message = "Size must be >= 1")
+        @Max(value = 100, message = "Size must be <=100") int size){
+        return service.searchByTag(tag, page, size);
     }
 
     @GetMapping("/by-owner/{ownerId}")
-    public List<RepairRequestResponse> findByOwnerId(
-        @PathVariable Long ownerId
+    public RepairRequestPageResponse findByOwnerId(
+        @PathVariable 
+        @Positive(message = "ID must be positive")
+        Long ownerId,
+
+        @RequestParam(defaultValue = "0")
+        @Min(value = 0, message = "Page must be >= 0")
+        @Max(value = 100, message = "Size must be <=100") int page,
+
+        @RequestParam(defaultValue = "10")
+        @Min(value = 1, message = "Size must be >= 1")
+        @Max(value = 100, message = "Size must be <=100") int size
     ){
-        return  service.findByOwnerId(ownerId);
+        return  service.findByOwnerId(ownerId,page,size);
     }
     
 }
