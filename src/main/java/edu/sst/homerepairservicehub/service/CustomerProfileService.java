@@ -4,13 +4,22 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
 import edu.sst.homerepairservicehub.dto.CustomerProfileResponse;
 import edu.sst.homerepairservicehub.entity.CustomerProfile;
+import edu.sst.homerepairservicehub.exception.CustomerProfileNotFoundException;
+import edu.sst.homerepairservicehub.exception.DuplicateCustomerProfileEmailException;
+import edu.sst.homerepairservicehub.exception.InvalidRequestException;
 import edu.sst.homerepairservicehub.dto.CustomerProfileCreateRequest;
+import edu.sst.homerepairservicehub.dto.CustomerProfilePageResponse;
 import edu.sst.homerepairservicehub.dto.CustomerProfilePatchRequest;
 import edu.sst.homerepairservicehub.dto.CustomerProfileReplaceRequest;
 import edu.sst.homerepairservicehub.repository.CustomerProfileRepository;
@@ -30,7 +39,7 @@ public class CustomerProfileService {
         String email = request.email().trim();
 
         if (repository.findByEmailIgnoreCase(email).isPresent()) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "Email already exists");
+            throw new DuplicateCustomerProfileEmailException("Email already exists" + email);
         }
 
         CustomerProfile profile = new CustomerProfile();
@@ -43,12 +52,12 @@ public class CustomerProfileService {
 
         profile.setTags(normalizeTags(request.tags()));
 
-        return toResponse(repository.save(profile));
+        return toResponse(saveWithEmailCheck(profile));
     }
 
     @Transactional(readOnly = true)
-    public List<CustomerProfileResponse> findAll() {
-        return repository.findAll().stream().map(this::toResponse).toList();
+    public CustomerProfileResponse findAll(int page, int size) {
+        return toResponse(repository.findAll(buildPageable(page, size)));
     }
 
     @Transactional(readOnly = true)
@@ -62,10 +71,7 @@ public class CustomerProfileService {
 
         String email = request.email().trim();
 
-        repository.findByEmailIgnoreCase(email).filter(
-                existing -> !existing.getId().equals(id)).ifPresent(existing -> {
-                    throw new ResponseStatusException(HttpStatus.CONFLICT, "Email already exists");
-                });
+        checkAvailableForUpdate(id, email);
 
         profile.setName(request.name().trim());
 
@@ -73,81 +79,108 @@ public class CustomerProfileService {
 
         profile.setDescription(request.description().trim());
 
-        profile.setTags(normalizeTags(request.tags()));
+        profile.setTags(request.tags());
 
-        return toResponse(repository.save(profile));
+        return toResponse(saveWithEmailCheck(profile));
     }
 
     @Transactional
     public CustomerProfileResponse patch(Long id, CustomerProfilePatchRequest request) {
         CustomerProfile profile = getOrThrow(id);
 
-        if (request.name() != null) {
-            if (request.name().isBlank()) {
-                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Name cannot be empty");
+        if (request.isNameProvided()) {
+            if (request.getName() == null || request.getName().isBlank()) {
+                throw new InvalidRequestException("Name cannot be null or blank");
             }
 
-            profile.setName(request.name().trim());
+            profile.setName(request.getName());
         }
-        if (request.email() != null) {
-            if (request.email().isBlank())
-                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Email cannot be blank");
+        if (request.isEmailProvided()) {
+            if (request.getEmail() == null || request.getEmail().isBlank())
+                throw new InvalidRequestException("Email cannot be null or blank");
 
-            String email = request.email().trim();
+            checkEmailAvailableForUpdate(id, request.getEmail());
 
-            repository.findByEmailIgnoreCase(email)
-                    .filter(existing -> !existing.getId().equals(id))
-                    .ifPresent(existing -> {
-                        throw new ResponseStatusException(HttpStatus.CONFLICT, "Email already exists");
-                    });
-
-            profile.setEmail(email);
+            profile.setEmail(request.getEmail());
         }
 
-        if (request.description() != null) {
-            if (request.description().isBlank())
-                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Description cannot be empty");
+        if (request.isDescriptionProvided()) {
+            if (request.getDescription() == null || request.getDescription().isBlank())
+                throw new InvalidRequestException("Description cannot be null or blank");
 
-            profile.setDescription(request.description().trim());
+            profile.setDescription(request.getDescription());
         }
 
-        if (request.tags() != null) {
-            if (request.tags().isEmpty())
-                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Tags cannot be empty");
+        if (request.isTagsProvided()) {
+            if (request.getTags() == null || request.getTags().isEmpty())
+                throw new InvalidRequestException("Tags cannot be null or empty");
 
-            profile.setTags(normalizeTags(request.tags()));
+            profile.setTags((request.getTags()));
 
         }
-        return toResponse(repository.save(profile));
+        return toResponse(saveWithEmailCheck(profile));
 
     }
 
     @Transactional(readOnly = true)
-    public List<CustomerProfileResponse> searchByTag(String tag)
-    {
-        if(tag==null || tag.isBlank())
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Tag query parameter is required");
-        
-        return repository.findDistinctByTag(tag.trim()).stream()
-            .map(this::toResponse).toList();
+    public CustomerProfilePageResponse searchByTag(String tag, int page, int size) {
+        String cleanedTag = tag == null ? "" : tag.trim();
+
+        if (cleanedTag.isEmpty() || cleanedTag.length() > 40)
+            throw new InvalidRequestException("Tag query parameter must be between 1 and 40 characters");
+
+        return toPageResponse(repository.findDistinctByTag(cleanedTag, buildPageable(page, size)));
     }
 
-    private CustomerProfile getOrThrow(Long id){
-        return repository.findById(id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Customer profile not found: " + id));
+    private void checkEmailAvailableForUpdate(Long id, String email) {
+        repository.findByEmailIgnoreCase(email)
+                .filter(existing -> !existing.getId().equals(id))
+                .ifPresent(existing -> {
+                    throw new DuplicateCustomerProfileEmailException("Email already exists" + email);
+                });
     }
 
-    private Set<String> normalizeTags(Set<String> tags){
-        Set<String> cleaned = new LinkedHashSet<>();
+    private CustomerProfile saveWithEmailCheck(CustomerProfile profile) {
+        try {
+            return repository.saveAndFlush(profile);
+        } catch (DataIntegrityViolationException ex) {
+           String detail = ex.getMostSpecificCause().getMessage();
 
-        for(String t : tags)
-        {
-            cleaned.add(t.trim());
+           if(detail != null && (detail.toLowerCase().contains("email") || detail.toLowerCase().contains("unique") || detail.toLowerCase().contains("duplicate"))){
+            throw new DuplicateCustomerProfileEmailException("Email already exists: " + profile.getEmail());
+           }else{
+            throw ex;
+           }
         }
-
-        return cleaned;
     }
 
-    private CustomerProfileResponse toResponse(CustomerProfile profile) {
+    private Pageable buildPageable(int page, int size) {
+        if (page < 0 || size < 1 || size > 100) {
+            throw new InvalidRequestException("Invalid pagination parameters: page must be >= 0 and size must be between 1 and 100");
+        }
+        return PageRequest.of(page, size, Sort.by(Sort.Direction.ASC, "id"));
+    }
+
+    private CustomerProfile getOrThrow(Long id) {
+        return repository.findById(id).orElseThrow(
+                () -> new CustomerProfileNotFoundException("Customer profile not found: " + id));
+    }
+
+    private CustomerProfilePageResponse toPageResponse(Page<CustomerProfile> pageResult) {
+        boolean noMatches = pageResult.getTotalElements() == 0;
+        
+        return new CustomerProfilePageResponse(
+            pageResult.getContent().stream().map(this::toResponse).toList(),
+            pageResult.getNumber(),
+            pageResult.getSize(),
+            pageResult.getTotalElements(),
+            pageResult.getTotalPages(),
+            noMatches || pageResult.isFirst(),
+            noMatches || pageResult.isLast()
+        );
+    }
+
+    private CustomerProfileResponse toResponse(CustomerProfile profile){
         return new CustomerProfileResponse(
             profile.getId(),
             profile.getName(),
